@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}Nghiên cứu OI liên thị trường{% endblock %}
+{% block content %}
+<div class="page-heading"><div><span class="eyebrow">CFTC · INTERMARKET RESEARCH</span><h1>Góc nhìn OI liên thị trường</h1><p>So sánh hai thị trường theo cùng kỳ báo cáo, đánh dấu thay đổi đáng chú ý và kiểm định giá trị bổ sung của ML và mạng nơ-ron.</p></div><a class="button secondary" href="{% url 'intermarket-dashboard' %}">Giá &amp; lợi suất</a></div>
+
+<section class="panel" aria-labelledby="pair-heading">
+  <div class="panel-header"><div><h2 id="pair-heading">1. Chọn hai thị trường</h2><p>Chỉ liệt kê chuỗi CFTC có phiên bản quan sát từ lần thu thập thành công. Mỗi chuỗi giữ nguyên nguồn và loại báo cáo.</p></div></div>
+  {% if series|length < 2 %}<div class="notice">Hiện có {{ series|length }} chuỗi có lịch sử phiên bản. Cần ít nhất hai mã thị trường khác nhau để so sánh. <a href="{% url 'data-health' %}">Kiểm tra nguồn và đồng bộ</a>.</div>{% endif %}
+  <form class="filters" method="get" action="{% url 'intermarket-research' %}">
+    <label class="market-filter" for="id_primary">{{ form.primary.label }}{{ form.primary }}{{ form.primary.errors }}</label>
+    <label class="market-filter" for="id_peer">{{ form.peer.label }}{{ form.peer }}{{ form.peer.errors }}</label>
+    <button type="submit">Xem góc nhìn</button>
+  </form>
+  {% if form.non_field_errors %}<div class="notice">{{ form.non_field_errors }}</div>{% endif %}
+  {% if error %}<div class="notice error">Không thể xác minh cặp dữ liệu: {{ error }}</div>{% endif %}
+  <p class="muted"><small>Phân loại tự động theo tên là gợi ý để khám phá, có thể chưa chính xác; tên không rõ hoặc khớp nhiều nhóm sẽ để trống phân loại.</small></p>
+</section>
+
+{% if description %}
+<section class="panel" aria-labelledby="outlook-heading">
+  <div class="panel-header"><div><h2 id="outlook-heading">2. Góc nhìn từ dữ liệu đã lưu</h2><p>{% if experiment and not form.is_bound %}Ảnh chụp tại lần kiểm định #{{ experiment.pk }} · {{ experiment.data_cutoff|date:"d/m/Y H:i T" }}{% else %}Tính tại thời điểm xem{% endif %} · {{ description.aligned_weeks }} kỳ trùng ngày</p></div><span class="badge neutral">{{ description.status }}</span></div>
+  {% if description.status == 'INSUFFICIENT_DATA' %}<div class="notice">{{ description.reason }}</div>
+  {% else %}
+    {% if description.status == 'HISTORICAL' %}<div class="notice"><strong>Ảnh chụp lịch sử:</strong> kỳ trùng gần nhất đã quá {{ description.freshness_days }} ngày hoặc một chuỗi đã có kỳ mới hơn. Không trình bày đây là góc nhìn hiện tại.</div>{% endif %}
+    <div class="notice info"><strong>{{ description.outlook }}</strong> · So sánh kỳ {{ description.previous_date }} → {{ description.report_date }}. Quy ước: tăng từ +{{ description.change_threshold }}%, giảm từ −{{ description.change_threshold }}%; thay đổi tuyệt đối từ {{ description.highlight_threshold }}% được đánh dấu.</div>
+    <div class="two-column">
+      {% for item in market_cards %}
+      <div class="method-card"><h3>{{ item.name }}</h3><p>{{ item.classification }} · {{ item.subclassification }} · {{ item.direction }}</p><dl><dt>Mã / nguồn / loại báo cáo</dt><dd>{{ item.market_code }} · {{ item.source_name }} · {{ item.report_type|upper }}</dd><dt>Thay đổi OI</dt><dd>{% if item.highlight %}<mark>{{ item.change_pct|floatformat:2 }}%</mark>{% else %}{{ item.change_pct|floatformat:2 }}%{% endif %}</dd><dt>OI kỳ trước → kỳ này</dt><dd>{{ item.previous_oi|floatformat:"-4g" }} → {{ item.oi|floatformat:"-4g" }}</dd><dt>Ngày công bố kỳ trước / kỳ này</dt><dd>{{ item.previous_publication_date|default_if_none:"Chưa biết" }} / {{ item.publication_date|default_if_none:"Chưa biết" }}</dd><dt>ID phiên bản kỳ trước / kỳ này</dt><dd>{{ item.previous_observation_id }} / {{ item.observation_id }}</dd></dl></div>
+      {% endfor %}
+    </div>
+    <p>{% if description.correlation %}Tương quan Pearson của thay đổi OI trong {{ description.correlation.weeks }} kỳ liên tiếp: <strong>{{ description.correlation.value|floatformat:3 }}</strong> ({{ description.correlation.start }} → {{ description.correlation.end }}). Tương quan không chứng minh quan hệ nhân quả.{% else %}Chưa đủ 20 thay đổi OI trùng ngày liên tiếp hoặc một chuỗi không biến động; không tính tương quan.{% endif %}</p>
+  {% endif %}
+  <p class="muted"><small>{{ description.limitation }}</small></p>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="model-heading">
+  <div class="panel-header"><div><h2 id="model-heading">3. Kiểm định giá trị của ML liên thị trường</h2><p>Dự báo thay đổi OI kỳ kế tiếp của thị trường chính; không dự báo giá hoặc lợi nhuận. Random Forest và MLP hai tầng ẩn được so sánh với cùng mô hình một chuỗi và baseline giữ nguyên OI.</p></div></div>
+  <p class="notice info">Cần tối thiểu {{ minimum_samples }} mẫu hợp lệ. Chọn ứng viên bằng ba lần kiểm định cuốn chiếu; chỉ công nhận đặc trưng liên thị trường nếu ứng viên vượt tất cả mô hình một chuỗi và baseline trên tập kiểm định cuối, không có cảnh báo hội tụ.</p>
+  {% if user.is_staff and selection %}<form method="post" action="{% url 'train-intermarket-research' %}" data-busy="Đang kiểm định…">{% csrf_token %}<input type="hidden" name="primary" value="{{ selection.primary }}"><input type="hidden" name="peer" value="{{ selection.peer }}"><button type="submit">Chạy kiểm định và lưu kết quả</button></form>
+  {% elif user.is_staff %}<p class="muted">Chọn và xem một cặp thị trường trước khi chạy kiểm định.</p>
+  {% else %}<p class="muted">Mọi người có thể xem kết quả đã lưu; chỉ quản trị viên được chạy kiểm định mới.</p><a class="button secondary" href="{% url 'admin:login' %}?next={% url 'intermarket-research' %}">Đăng nhập quản trị</a>{% endif %}
+</section>
+
+{% if experiment %}
+<section class="panel" aria-labelledby="result-heading">
+  <div class="panel-header"><div><h2 id="result-heading">Kết quả #{{ experiment.pk }}</h2><p>{{ experiment.result.lineage.primary.market_code }} / {{ experiment.result.lineage.peer.market_code }} · {{ experiment.result.sample_count }} mẫu · mốc dữ liệu {{ experiment.data_cutoff|date:"d/m/Y H:i T" }}</p></div><span class="badge neutral">{{ experiment.status }}</span></div>
+  {% if experiment.status == 'READY' %}
+    <div class="notice {% if experiment.result.acceptance_gate_passed %}success{% endif %}">{% if experiment.result.acceptance_gate_passed %}Ứng viên liên thị trường vượt các mốc so sánh trên tập kiểm định cuối.{% else %}Chưa chứng minh được lợi ích bổ sung của mô hình liên thị trường theo điều kiện kiểm định.{% endif %} Kết quả là hồi cứu và chưa xác nhận hiệu quả vận hành.</div>
+    <h3>Sai số trên tập kiểm định cuối</h3><p class="muted"><small>{{ experiment.result.holdout_start }} → {{ experiment.result.holdout_end }} · {{ experiment.result.holdout_samples }} mẫu · sai số tính bằng điểm phần trăm thay đổi OI. Đúng hướng là tỷ lệ từ 0 đến 1; không thay đổi được tính là một hướng riêng.</small></p>
+    <div class="table-wrap"><table><thead><tr><th>Mô hình</th><th>MAE</th><th>RMSE</th><th>Đúng hướng OI</th></tr></thead><tbody>{% for metric in metrics %}<tr><td>{{ metric.label }}{% if metric.name == experiment.result.candidate %}<small>Ứng viên được chọn bằng kiểm định cuốn chiếu</small>{% endif %}</td><td>{{ metric.values.mae_pp|floatformat:4 }}</td><td>{{ metric.values.rmse_pp|floatformat:4 }}</td><td>{{ metric.values.direction_accuracy|floatformat:3 }}</td></tr>{% endfor %}</tbody></table></div>
+    {% if experiment.result.forecast %}<div class="notice info"><strong>Ước lượng nghiên cứu, không phải dữ liệu quan sát</strong><p>Kỳ {{ experiment.result.forecast.target_report_date }}: OI {{ experiment.result.forecast.oi_estimate|floatformat:"0g" }}, thay đổi {{ experiment.result.forecast.change_pct_estimate|floatformat:2 }}%. Dữ liệu đầu vào kết thúc {{ experiment.result.forecast.feature_report_date }}.</p>{% if experiment.result.forecast.relative_to_cutoff == 'HISTORICAL_ESTIMATE' %}<p>Ngày mục tiêu đã qua; đây là ước lượng lịch sử.</p>{% endif %}</div>{% else %}<p class="muted">Không xuất ước lượng khi mô hình chưa vượt điều kiện hoặc thiếu cửa sổ dữ liệu mới nhất.</p>{% endif %}
+    {% if experiment.result.warnings %}<div class="notice"><strong>Cảnh báo huấn luyện</strong><ul>{% for warning in experiment.result.warnings %}<li>{{ warning }}</li>{% endfor %}</ul></div>{% endif %}
+    <details><summary>Kiểm tra tách tập theo thời gian</summary><ul>{% for fold in experiment.result.folds %}<li>{{ fold.train_samples }} mẫu huấn luyện / {{ fold.validation_samples }} mẫu kiểm định. Nhãn cuối của tập huấn luyện: {{ fold.last_train_target }}; đặc trưng kiểm định đầu: {{ fold.first_validation_feature }}.</li>{% endfor %}</ul><p>Nhãn huấn luyện cuối trước tập cuối: {{ experiment.result.last_training_target }}; đặc trưng đầu tập cuối: {{ experiment.result.first_holdout_feature }}.</p></details>
+  {% else %}<div class="notice">{{ experiment.result.reason }}</div>{% endif %}
+  <p class="muted"><small>{{ experiment.result.limitation }}</small></p>
+  <details><summary>Nguồn gốc và dấu vân tay dữ liệu</summary><dl><dt>Dấu vân tay SHA-256 của hai danh sách phiên bản</dt><dd>{{ experiment.dataset_fingerprint }}</dd><dt>Thị trường chính</dt><dd>{{ experiment.result.lineage.primary.market_code }} · {{ experiment.result.lineage.primary.report_type }} · {{ experiment.result.lineage.primary.endpoint }} · {{ experiment.result.lineage.primary.license }}</dd><dt>Thị trường đối chiếu</dt><dd>{{ experiment.result.lineage.peer.market_code }} · {{ experiment.result.lineage.peer.report_type }} · {{ experiment.result.lineage.peer.endpoint }} · {{ experiment.result.lineage.peer.license }}</dd></dl><p>Thông tin từng phiên bản, checksum, ngày báo cáo, ngày công bố và lần thu thập được lưu trong kết quả nghiên cứu tại trang quản trị. Ngày công bố chưa biết không được suy đoán.</p>{% if experiment.result.lineage.primary.truncated or experiment.result.lineage.peer.truncated %}<p class="notice">Lịch sử đã bị giới hạn theo cấu hình; các phiên bản cũ hơn không tham gia nghiên cứu.</p>{% endif %}</details>
+</section>
+{% endif %}
+
+<section class="panel"><h2>Lịch sử kiểm định liên thị trường</h2><div class="table-wrap"><table><thead><tr><th>Lần kiểm định</th><th>Thị trường chính / đối chiếu</th><th>Trạng thái</th><th>Mẫu</th><th>Thời gian</th></tr></thead><tbody>{% for run in experiments %}<tr><td><a href="?run={{ run.pk }}">#{{ run.pk }}</a></td><td>{{ run.market_code }} / {{ run.result.lineage.peer.market_code }}</td><td>{{ run.status }}</td><td>{{ run.result.sample_count }}</td><td>{{ run.created_at|date:"d/m/Y H:i" }}</td></tr>{% empty %}<tr><td colspan="5">Chưa có lần kiểm định liên thị trường nào.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

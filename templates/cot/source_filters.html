@@ -1,0 +1,2 @@
+<label>Nguồn dữ liệu<select name="source"><option value="">Tất cả nguồn</option>{% for source in sources %}<option value="{{ source.pk }}" {% if selected_source == source.pk|stringformat:"s" %}selected{% endif %}>{{ source.name }}</option>{% endfor %}</select></label>
+<label>Loại báo cáo<select name="report_type"><option value="">Tất cả loại</option>{% for value, label in report_types %}<option value="{{ value }}" {% if selected_report_type == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>

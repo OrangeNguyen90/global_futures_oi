@@ -1,0 +1,29 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "inspect-project",
+			"type": "shell",
+			"command": "Get-ChildItem -Force | Select-Object Name,Mode,Length",
+			"isBackground": false
+		},
+		{
+			"label": "inspect-files",
+			"type": "shell",
+			"command": "rg --files -g '!*.pyc' -g '!__pycache__/**'",
+			"isBackground": false
+		},
+		{
+			"label": "inspect-src",
+			"type": "shell",
+			"command": "Get-ChildItem config,cot,templates -Recurse -File | Select-Object FullName,Length",
+			"isBackground": false
+		},
+		{
+			"label": "show-settings-bg",
+			"type": "shell",
+			"command": "Get-Content config/settings.py",
+			"isBackground": true
+		}
+	]
+}

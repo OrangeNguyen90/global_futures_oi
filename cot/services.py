@@ -7,10 +7,9 @@ from typing import Any
 
 import requests
 from django.conf import settings
-from django.db import transaction
 from django.utils import timezone
 
-from .models import COTPosition, COTReport, DataSource, SyncRun
+from .models import DataSource, SyncRun
 
 logger = logging.getLogger("global_futures_oi.cftc")
 DATASETS = {"legacy": ("Legacy Futures Only", "6dca-aqww"), "disaggregated": ("Disaggregated Futures Only", "72hh-3qpy"), "financial": ("Traders in Financial Futures", "gpe5-46if")}
@@ -110,24 +109,15 @@ def sync_dataset(dataset_key: str, *, client: CFTCClient | None = None, limit: i
     source, _ = DataSource.objects.get_or_create(dataset_code=code, defaults={"name": name, "endpoint": f"{CFTCClient.base_url}/{code}.json"})
     run = SyncRun.objects.create(source=source)
     try:
-        rows = (client or CFTCClient()).fetch(code, limit=limit)
-        created = updated = 0
-        with transaction.atomic():
-            for row in rows:
-                values = normalize_row(row, source, dataset_key)
-                positions = values.pop("positions")
-                report_date = values.pop("report_date")
-                market_code = values.pop("market_code")
-                _, was_created = COTReport.objects.update_or_create(source=source, report_date=report_date, market_code=market_code, defaults=values)
-                report = COTReport.objects.get(source=source, report_date=report_date, market_code=market_code)
-                for group, position in positions.items():
-                    if position["long_position"] is not None or position["short_position"] is not None:
-                        COTPosition.objects.update_or_create(report=report, trader_group=group, defaults=position)
-                created += int(was_created)
-                updated += int(not was_created)
-        run.records_seen = len(rows)
-        run.records_created = created
-        run.records_updated = updated
+        from ingestion.connectors import CFTCConnector
+        from ingestion.service import collect
+        connector = CFTCConnector(dataset_key)
+        if client is not None:
+            connector.fetch_historical = lambda **kwargs: client.fetch(code, limit=limit)
+        job = collect(dataset_key, limit=limit or settings.CFTC_API_PAGE_SIZE, connector=connector)
+        run.records_seen = job.seen
+        run.records_created = job.input_metadata['projection']['created']
+        run.records_updated = job.input_metadata['projection']['updated']
         run.status = SyncRun.Status.SUCCESS
     except Exception as exc:
         logger.exception("CFTC sync failed for %s", dataset_key)

@@ -1,0 +1,30 @@
+<script>
+  (function () {
+    const container = document.getElementById('oi-history-chart');
+    if (typeof Plotly === 'undefined') {
+      container.textContent = 'Không thể tải thư viện biểu đồ; bảng dữ liệu vẫn hiển thị bên dưới.';
+      return;
+    }
+    const history = JSON.parse(document.getElementById('oi-history-data').textContent);
+    const groups = new Map();
+    for (const row of history) {
+      const key = JSON.stringify([row.source_id, row.report_type, row.market_code]);
+      if (!groups.has(key)) groups.set(key, {x: [], y: [], type: 'scatter', mode: 'lines+markers', marker: {size: 3}, line: {width: 2}, name: row.market_name.slice(0, 30) + ' · ' + row.market_code + '/' + row.source_id + '/' + row.report_type});
+      groups.get(key).x.push(row.report_date);
+      groups.get(key).y.push(row.open_interest);
+    }
+    function layout() {
+      const dark = document.documentElement.dataset.theme === 'dark';
+      return {paper_bgcolor: 'transparent', plot_bgcolor: 'transparent',
+        colorway: ['#109d88', '#5477d9', '#e0a044', '#be6fad', '#5ba9cc', '#9da85d'],
+        font: {family: 'Segoe UI, system-ui, sans-serif', size: 10, color: dark ? '#bdcde1' : '#607088'},
+        margin: {l: 60, r: 12, t: 12, b: 35}, hovermode: 'x unified',
+        xaxis: {gridcolor: dark ? '#2e3e54' : '#e9eef5', showgrid: false},
+        yaxis: {gridcolor: dark ? '#2e3e54' : '#e9eef5', zeroline: false, tickformat: '~s'},
+        legend: {orientation: 'h', y: -0.2, font: {size: 9}}};
+    }
+    const traces = Array.from(groups.values()).sort((a, b) => b.y[b.y.length - 1] - a.y[a.y.length - 1]).slice(0, 6);
+    Plotly.newPlot(container, traces, layout(), {responsive: true, displaylogo: false});
+    document.addEventListener('futures-theme-change', function () { Plotly.relayout(container, layout()); });
+  }());
+</script>

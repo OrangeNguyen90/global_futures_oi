@@ -1,0 +1,6 @@
+{% extends "admin/base.html" %}
+{% load static %}
+{% block title %}{{ title }} · Futures Research{% endblock %}
+{% block extrastyle %}{{ block.super }}<link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}"><link rel="stylesheet" href="{% static 'css/admin.css' %}">{% endblock %}
+{% block branding %}<div id="site-name"><a href="{% url 'admin:index' %}">Futures <span class="admin-brand-sub">/ Quản trị dữ liệu</span></a></div>{% endblock %}
+{% block nav-global %}<a class="research-home" href="{% url 'dashboard' %}">↗ Không gian nghiên cứu</a>{% endblock %}

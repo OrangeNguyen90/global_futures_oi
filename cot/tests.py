@@ -1,9 +1,12 @@
 from unittest.mock import Mock
 from pathlib import Path
+from datetime import date
+import pandas as pd
 from django.test import Client, TestCase, override_settings
-from .analytics import oi_ranking, position_dataframe, report_dataframe
+from .analytics import calculate_oi_indicators, is_major_oi_change, oi_ranking, position_dataframe, report_dataframe
+from .ai_analyst import generate_ai_report
 from .file_import import read_cftc_file, save_parsed_files
-from .models import COTPosition, COTReport, SyncRun
+from .models import AIAnalysisReport, COTPosition, COTReport, DataSource, SyncRun
 from .services import CFTCClient, normalize_row, sync_dataset
 
 
@@ -81,3 +84,49 @@ class CFTCFileImportTests(TestCase):
         self.assertEqual(COTReport.objects.count(), 2)
         self.assertGreater(COTPosition.objects.count(), 0)
         self.assertEqual(COTReport.objects.order_by("-report_date").first().report_type, "tff")
+
+
+class AnalyticsFormulaTests(TestCase):
+    def test_major_oi_change_threshold_and_missing_value(self):
+        self.assertTrue(is_major_oi_change(10))
+        self.assertTrue(is_major_oi_change(-10))
+        self.assertFalse(is_major_oi_change(9.99))
+        self.assertFalse(is_major_oi_change(None))
+        self.assertFalse(is_major_oi_change(float('nan')))
+
+    def test_oi_change_rolling_zscore_and_zero_are_safe(self):
+        frame = pd.DataFrame({"id": range(9), "source_id": [1] * 9, "report_type": ["tff"] * 9, "report_date": pd.date_range("2026-01-06", periods=9, freq="7D"), "market_code": ["X"] * 9, "market_name": ["X"] * 9, "asset_group": ["other"] * 9, "open_interest": [100] * 8 + [200]})
+        result = calculate_oi_indicators(frame, rolling_window=3, zscore_window=8, anomaly_threshold=2.5)
+        self.assertTrue(pd.isna(result.iloc[0].oi_change_pct))
+        self.assertEqual(result.iloc[-1].oi_change, 100)
+        self.assertGreater(result.iloc[-1].oi_rolling_mean, 100)
+        self.assertTrue(result.iloc[-1].oi_anomaly)
+        zero_frame = frame.copy()
+        zero_frame["open_interest"] = [0, 100] + [100] * 7
+        zero_result = calculate_oi_indicators(zero_frame, rolling_window=3, zscore_window=8)
+        self.assertTrue(pd.isna(zero_result.iloc[1].oi_change_pct))
+
+    def test_report_type_is_part_of_history_group(self):
+        frame = pd.DataFrame({"id": [1, 2], "source_id": [1, 1], "report_type": ["legacy", "tff"], "report_date": pd.to_datetime(["2026-01-01", "2026-01-08"]), "market_code": ["X", "X"], "market_name": ["X", "X"], "asset_group": ["other", "other"], "open_interest": [100, 200]})
+        result = calculate_oi_indicators(frame)
+        self.assertTrue(result["oi_change"].isna().all())
+
+    @override_settings(ALLOWED_HOSTS=["testserver"])
+    def test_analytics_dashboard_and_ai_dry_run_use_database_snapshot(self):
+        self.assertEqual(Client().get("/analytics/").status_code, 200)
+        source = DataSource.objects.create(name="Test TFF", dataset_code="test-tff", endpoint="https://example.invalid")
+        COTReport.objects.create(source=source, report_type="tff", report_date="2026-01-01", market_code="X", market_name="X", open_interest=100, raw_payload={})
+        result = generate_ai_report(as_of_date=date(2026, 1, 1), save=False)
+        self.assertEqual(result["snapshot"]["as_of_report_date"], "2026-01-01")
+        self.assertIn("JSON", result["prompt"])
+
+    def test_ai_report_fails_closed_without_verifiable_evidence(self):
+        source = DataSource.objects.create(name="Test TFF", dataset_code="test-tff", endpoint="https://example.invalid")
+        COTReport.objects.create(source=source, report_type="tff", report_date="2026-01-01", market_code="X", market_name="X", open_interest=100, raw_payload={})
+        client = Mock()
+        client.model = "test-model"
+        client.generate.return_value = "DỮ LIỆU THỰC TẾ: OI đã xác minh trong database."
+        with self.assertRaisesRegex(ValueError, 'Tạm ngưng báo cáo AI'):
+            generate_ai_report(as_of_date=date(2026, 1, 1), client=client)
+        self.assertFalse(AIAnalysisReport.objects.exists())
+        client.generate.assert_not_called()

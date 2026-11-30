@@ -1,0 +1,19 @@
+{
+  "source": "CFTC",
+  "endpoint": "https://www.cftc.gov/dea/futures/deacmesf.htm",
+  "license": "CFTC public data / U.S. Government work; retain CFTC attribution",
+  "report_type": "Legacy",
+  "scope": "Futures Only",
+  "exchange": "CME",
+  "raw_file": "deacmesf_20261030.htm",
+  "observation_date": "2026-10-20",
+  "publication_timestamp": null,
+  "publication_note": "Publication date not identified by the existing parser; not inferred from collection date.",
+  "collected_at": "2026-10-30T03:23:39Z",
+  "bytes": 68508,
+  "sha256": "855cb855875e41ac2196ad89fd5a5dd973ed7cc1c835fc582160c175171c24ef",
+  "record_count": 57,
+  "sync_status": "DOWNLOADED_AND_PARSED",
+  "validation": "57 unique market/date pairs; all parsed open interest values nonnegative",
+  "database_imported": false
+}

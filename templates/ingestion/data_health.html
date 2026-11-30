@@ -1,0 +1,49 @@
+{% extends 'base.html' %}
+{% block title %}Sức khỏe dữ liệu{% endblock %}
+{% block content %}
+  <div class="page-heading"><div><span class="eyebrow">DATA OPERATIONS</span><h1>Sức khỏe dữ liệu và nguồn</h1><p>Theo dõi đồng bộ, độ mới của quan sát và nguồn gốc từng bộ dữ liệu.</p></div><span class="badge neutral">DATABASE INVENTORY</span></div>
+  <p class="notice info">Trạng thái đồng bộ và độ mới quan sát được hiển thị riêng. Thu thập thành công không chứng minh dữ liệu đã đủ để kết luận thị trường.</p>
+  {% if user.is_staff %}
+  <section><h2>Thu thập CFTC</h2>
+    <form class="filters" data-collector method="post" action="{% url 'run-cftc-collector' %}">{% csrf_token %}
+      <label for="dataset">Bộ dữ liệu<select id="dataset" name="dataset"><option value="legacy">Legacy Futures Only</option><option value="disaggregated">Disaggregated Futures Only</option><option value="financial">Traders in Financial Futures</option></select></label><label>Mã thị trường (tùy chọn)<input name="market" maxlength="12" pattern="[A-Za-z0-9]{1,12}" placeholder="Mã CFTC"></label><label>Từ ngày báo cáo (tùy chọn)<input name="since" type="date"></label><button type="submit">Đồng bộ CFTC</button>
+    </form>
+    <p data-collector-status role="status" aria-live="polite" class="muted">Thu thập tối đa 500 dòng mỗi lần. Chỉ một lần thu thập được chạy cho mỗi nguồn.</p>
+  </section>
+  {% endif %}
+  {% for item in health %}
+  <section aria-labelledby="source-{{ forloop.counter }}">
+    <div class="panel-header"><div><h2 id="source-{{ forloop.counter }}">{{ item.source.name }}</h2><p>{{ item.source.dataset_code }} · lần đồng bộ gần nhất</p></div><span class="badge {{ item.status }}">{{ item.status }}</span></div>
+    <p class="muted">Ngày quan sát mới nhất: <strong>{{ item.latest_observation|date:"d/m/Y"|default:"Chưa có" }}</strong> · Độ mới dữ liệu: <strong>{{ item.observation_status }}</strong>{% if item.observation_age_days != None %} ({{ item.observation_age_days }} ngày){% endif %}</p>
+    <details><summary>Endpoint, giấy phép và trạng thái vận hành</summary><div class="three-column source-details">
+      <dl><dt>Endpoint</dt><dd>{{ item.source.endpoint|default:"Chưa có" }}</dd>
+        <dt>Giấy phép</dt><dd>{{ item.source.license_name|default:"Chưa rõ" }}</dd>
+        <dt>Mã bộ dữ liệu</dt><dd>{{ item.source.dataset_code }}</dd>
+        <dt>Nguồn được bật</dt><dd>{% if item.source.is_enabled %}Có{% else %}Không{% endif %}</dd></dl>
+      <dl><dt>Lần thu thập gần nhất</dt><dd>{{ item.last_attempted.started_at|default:"Chưa có" }}{% if item.last_attempted %} — {{ item.last_attempted.status }}{% endif %}</dd>
+        <dt>Lần thu thập thành công gần nhất</dt><dd>{{ item.last_successful.finished_at|default:"Chưa có" }}</dd>
+        <dt>Lỗi kiểm tra chưa giải quyết</dt><dd>{{ item.validation_errors }}</dd>
+        <dt>Lần thu thập thất bại</dt><dd>{{ item.api_errors }}</dd></dl>
+      <dl><dt>Số quan sát COT lưu theo phiên bản</dt><dd>{{ item.record_count }}</dd>
+        <dt>Ngày báo cáo COT theo phiên bản gần nhất</dt><dd>{{ item.datasets.cot_observations.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</dd>
+        <dt>Ngày công bố</dt><dd>Xem từng quan sát; không suy đoán khi thiếu</dd></dl>
+    </div></details>
+    <p>Số quan sát COT và lỗi thu thập ở trên không bao gồm toàn bộ các bảng dữ liệu hoặc mọi phương thức đồng bộ.</p>
+    {% if item.unprojected_keys %}<p class="notice">Có {{ item.unprojected_keys }} kỳ trong bảng phiên bản chưa có bản ghi dashboard tương ứng. Chạy lệnh <code>rebuild_cot_projection --source-id {{ item.source.pk }} --dry-run</code> để kiểm tra.</p>{% endif %}
+    <h3>Phạm vi dữ liệu theo bảng</h3>
+    <div class="table-wrap"><table><thead><tr><th>Loại dữ liệu</th><th>Số bản ghi</th><th>Ngày quan sát gần nhất</th></tr></thead><tbody>
+      <tr><td>Báo cáo COT</td><td>{{ item.datasets.cot_reports.count }}</td><td>{{ item.datasets.cot_reports.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+      <tr><td>Phiên bản quan sát COT</td><td>{{ item.datasets.cot_observations.count }}</td><td>{{ item.datasets.cot_observations.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+      <tr><td>Barchart</td><td>{{ item.datasets.barchart_bars.count }}</td><td>{{ item.datasets.barchart_bars.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+      <tr><td>Giá futures</td><td>{{ item.datasets.futures_prices.count }}</td><td>{{ item.datasets.futures_prices.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+      <tr><td>Giá ngoại hối</td><td>{{ item.datasets.forex_prices.count }}</td><td>{{ item.datasets.forex_prices.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+      <tr><td>Lợi suất Treasury</td><td>{{ item.datasets.treasury_yields.count }}</td><td>{{ item.datasets.treasury_yields.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+      <tr><td>Open Interest</td><td>{{ item.datasets.open_interest.count }}</td><td>{{ item.datasets.open_interest.latest_observation|date:"Y-m-d"|default:"Chưa có" }}</td></tr>
+    </tbody></table></div>
+    <details><summary>Lô nhập gần đây</summary>
+    <div class="table-wrap"><table><thead><tr><th>Tệp</th><th>Thời gian</th><th>Trạng thái</th><th>Đã đọc</th><th>Đã tạo</th><th>Trùng</th><th>Lỗi</th></tr></thead><tbody>
+      {% for batch in item.imports %}<tr><td>{{ batch.file_name }}</td><td>{{ batch.created_at }}</td><td>{{ batch.status }}</td><td>{{ batch.records_seen }}</td><td>{{ batch.records_created }}</td><td>{{ batch.records_duplicate }}</td><td>{{ batch.records_error }}</td></tr>{% empty %}<tr><td colspan="7">Chưa có lô nhập được ghi nhận.</td></tr>{% endfor %}
+    </tbody></table></div></details>
+  </section>
+  {% empty %}<section><p>Chưa có nguồn dữ liệu được cấu hình.</p></section>{% endfor %}
+{% endblock %}

@@ -1,0 +1,35 @@
+{% load static %}<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Global Futures OI{% endblock %} · Futures Research</title>
+  <link rel="icon" type="image/svg+xml" href="{% static 'favicon.svg' %}">
+  <link rel="stylesheet" href="{% static 'css/workspace.css' %}">
+  <script src="{% static 'js/workspace.js' %}" defer></script>
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Đến nội dung chính</a>
+  <aside class="sidebar" id="workspace-nav">
+    <a class="brand" href="{% url 'dashboard' %}"><span class="brand-icon" aria-hidden="true">F<span>↑</span></span><span>Futures<span class="brand-sub">RESEARCH WORKSPACE</span></span></a>
+    <div class="nav-label">KHÔNG GIAN PHÂN TÍCH</div>
+    <nav aria-label="Điều hướng chính">
+      <a href="{% url 'dashboard' %}" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}><span aria-hidden="true">▦</span> Tổng quan thị trường</a>
+      <a href="{% url 'analytics-dashboard' %}" {% if request.resolver_match.url_name == 'analytics-dashboard' %}aria-current="page"{% endif %}><span aria-hidden="true">≋</span> OI &amp; vị thế</a>
+      <a href="{% url 'intermarket-dashboard' %}" {% if request.resolver_match.url_name == 'intermarket-dashboard' or request.resolver_match.url_name == 'intermarket-research' %}aria-current="page"{% endif %}><span aria-hidden="true">⇄</span> Liên thị trường</a>
+      <a href="{% url 'research-dashboard' %}" {% if request.resolver_match.url_name == 'research-dashboard' %}aria-current="page"{% endif %}><span aria-hidden="true">◈</span> Phòng nghiên cứu ML</a>
+      <a href="{% url 'data-health' %}" {% if request.resolver_match.url_name == 'data-health' %}aria-current="page"{% endif %}><span aria-hidden="true">◉</span> Nguồn &amp; đồng bộ</a>
+    </nav>
+    <div class="sidebar-bottom"><div class="source-tag"><span class="status-dot"></span> DỮ LIỆU CFTC</div><p>Quan sát theo tuần.<br>Phân tích có thể truy xuất nguồn gốc.</p>{% if user.is_staff %}<a class="admin-link" href="{% url 'admin:index' %}">Mở trang quản trị <span aria-hidden="true">↗</span></a>{% else %}<a class="admin-link" href="{% url 'admin:login' %}">Đăng nhập quản trị <span aria-hidden="true">↗</span></a>{% endif %}</div>
+  </aside>
+  <div class="workspace">
+    <header class="topbar"><div class="topbar-left"><button id="nav-toggle" type="button" class="icon-button nav-toggle" aria-controls="workspace-nav" aria-expanded="false" aria-label="Mở menu điều hướng">☰</button><span class="workspace-label">GLOBAL FUTURES <span class="divider">/</span> <strong>Nghiên cứu dữ liệu</strong></span></div><div class="topbar-actions"><span class="badge neutral">{% if user.is_staff %}Quản trị viên{% else %}Chế độ xem{% endif %}</span><button class="icon-button" id="theme-toggle" type="button" aria-label="Chuyển giao diện sáng tối" aria-pressed="false">◐</button></div></header>
+    <main id="main-content" tabindex="-1">
+      {% if messages %}<div class="messages" aria-live="polite">{% for message in messages %}<div class="notice {{ message.tags }}" role="status">{{ message }}</div>{% endfor %}</div>{% endif %}
+      {% block content %}{% endblock %}
+      <footer class="page-footer"><span>GLOBAL FUTURES OI · RESEARCH</span><span>Nguồn, loại báo cáo và mã thị trường được tách riêng.</span></footer>
+    </main>
+  </div>
+</body>
+</html>

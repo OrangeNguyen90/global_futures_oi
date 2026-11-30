@@ -12,7 +12,11 @@ class DataSource(models.Model):
     endpoint = models.URLField()
     license_name = models.CharField(max_length=255, default="CFTC public data / U.S. Government work")
     is_enabled = models.BooleanField(default=True)
+    source_identifier = models.CharField(max_length=120, blank=True, default="")
+    reporting_timezone = models.CharField(max_length=64, blank=True, default="UTC")
+    metadata = models.JSONField(default=dict)
     created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
 
 
 class SyncRun(models.Model):
@@ -78,3 +82,43 @@ class COTPosition(models.Model):
         if self.long_position is None or self.short_position is None:
             return None
         return self.long_position - self.short_position
+
+
+class AIAnalysisReport(models.Model):
+    class Status(models.TextChoices):
+        SUCCESS = "success", "Success"
+        FAILED = "failed", "Failed"
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    as_of_report_date = models.DateField()
+    report_type = models.CharField(max_length=20, blank=True)
+    market_code = models.CharField(max_length=80, blank=True)
+    model_name = models.CharField(max_length=120)
+    prompt_version = models.CharField(max_length=40, default="oi-analytics-v1")
+    status = models.CharField(max_length=20, choices=Status.choices)
+    source_report_ids = models.JSONField(default=list)
+    metrics = models.JSONField(default=dict)
+    response_text = models.TextField(blank=True)
+    error_message = models.TextField(blank=True)
+
+    class Meta:
+        indexes = [models.Index(fields=("as_of_report_date", "report_type")), models.Index(fields=("market_code", "created_at"))]
+
+
+class MLExperiment(models.Model):
+    """Auditable research results with data lineage, no executable model blobs."""
+
+    source = models.ForeignKey(DataSource, on_delete=models.PROTECT)
+    market_code = models.CharField(max_length=80)
+    report_type = models.CharField(max_length=20, choices=COTReport.ReportType.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+    data_cutoff = models.DateTimeField()
+    status = models.CharField(max_length=24)
+    methodology_version = models.CharField(max_length=40, default='oi-ensemble-v1')
+    dataset_fingerprint = models.CharField(max_length=64, blank=True)
+    observation_ids = models.JSONField(default=list)
+    result = models.JSONField(default=dict)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        indexes = [models.Index(fields=['source', 'report_type', 'market_code', 'created_at'])]

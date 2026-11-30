@@ -10,4 +10,6 @@ staticfiles/
 media/
 logs/
 .vscode/settings.json
+.phase2-postgres-backup.dump
+.qa/
 

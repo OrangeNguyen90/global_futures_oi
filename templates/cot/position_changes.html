@@ -1,0 +1,16 @@
+<h2>Biến động vị thế COT</h2>
+<details><summary>Phương pháp đánh dấu biến động lớn</summary><p>Đánh dấu Long/Short tăng hoặc giảm từ 10%. Net: |ΔNet / OI kỳ trước| từ 5 điểm phần trăm; không chia cho Net có thể bằng 0 hoặc âm.
+Tự động so với kỳ gần nhất trước báo cáo hiện tại, cùng nguồn, loại, thị trường và nhóm trader, cách tối đa 14 ngày. Nếu CFTC công bố CHANGES FROM cho kỳ gần hơn dữ liệu đã lưu, dùng chênh lệch công bố và ghi rõ kỳ trước được suy ra, không tạo bản ghi lịch sử. Thiếu dữ liệu đối chiếu hoặc mẫu số bằng 0: không đánh dấu.</p></details>
+<div style="overflow-x:auto"><table border="1">
+<tr><th>Thị trường / nguồn ID / loại</th><th>Ngày / kỳ trước</th><th>Nhóm</th><th>Long</th><th>ΔLong / %</th><th>Short</th><th>ΔShort / %</th><th>Net</th><th>ΔNet / OI trước (đpt)</th></tr>
+{% for row in cot_rows %}<tr>
+<td>{{ row.market_name }} / {{ row.source_id }} / {{ row.report_type }}</td>
+<td>{{ row.report_date }} / {{ row.previous_report_date|default_if_none:"—" }}<br><small>{{ row.comparison_basis }}</small></td><td>{{ row.trader_group }}</td>
+<td>{% if row.long_major %}<mark><strong>{{ row.long_position|default_if_none:"—" }}</strong></mark>{% else %}{{ row.long_position|default_if_none:"—" }}{% endif %}</td>
+<td>{% if row.long_major %}<mark><strong>{{ row.long_delta }} / {{ row.long_relative|floatformat:2 }}%</strong></mark>{% else %}{{ row.long_delta|default_if_none:"—" }} / {{ row.long_relative|floatformat:2|default:"—" }}{% endif %}</td>
+<td>{% if row.short_major %}<mark><strong>{{ row.short_position|default_if_none:"—" }}</strong></mark>{% else %}{{ row.short_position|default_if_none:"—" }}{% endif %}</td>
+<td>{% if row.short_major %}<mark><strong>{{ row.short_delta }} / {{ row.short_relative|floatformat:2 }}%</strong></mark>{% else %}{{ row.short_delta|default_if_none:"—" }} / {{ row.short_relative|floatformat:2|default:"—" }}{% endif %}</td>
+<td>{% if row.net_major %}<mark><strong>{{ row.net_position|default_if_none:"—" }}</strong></mark>{% else %}{{ row.net_position|default_if_none:"—" }}{% endif %}</td>
+<td>{% if row.net_major %}<mark><strong>{{ row.net_delta }} / {{ row.net_relative|floatformat:2 }} đpt</strong></mark>{% else %}{{ row.net_delta|default_if_none:"—" }} / {{ row.net_relative|floatformat:2|default:"—" }}{% endif %}</td>
+</tr>{% empty %}<tr><td colspan="9">Chưa có dữ liệu vị thế.</td></tr>{% endfor %}
+</table></div>

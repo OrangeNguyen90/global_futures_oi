@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+{% block title %}Phân tích liên thị trường{% endblock %}
+{% block content %}
+  <div class="page-heading"><div><span class="eyebrow">INTERMARKET EXPLORER</span><h1>Phân tích liên thị trường</h1><p>Khám phá tương quan giữa chuỗi giá futures và lợi suất đã được xác minh trong cơ sở dữ liệu. Tương quan không chứng minh quan hệ nhân quả.</p></div><span class="badge neutral">GIÁ &amp; LỢI SUẤT</span></div>
+
+  <section class="panel"><div class="panel-header"><div><h2>So sánh OI giữa hai thị trường CFTC</h2><p>Phân loại thị trường, đánh dấu biến động OI và kiểm định liệu đặc trưng của thị trường đối chiếu có cải thiện mô hình hay không.</p></div><a class="button" href="{% url 'intermarket-research' %}">Mở phân tích OI theo cặp</a></div></section>
+
+  <section class="panel" aria-labelledby="curve-heading">
+    <h2 id="curve-heading">Đường cong lợi suất Treasury</h2>
+    <p>Chênh lệch lợi suất par theo điểm phần trăm; ngưỡng phẳng 0–0,10 là quy ước hiển thị, không phải tín hiệu giao dịch. Ngày công bố chưa biết được giữ trống; thời điểm thu thập chỉ là mốc dữ liệu đã có muộn nhất.</p>
+    <ul>{% for name, item in curve.spreads.items %}<li><strong>{{ name }}</strong> — {{ item.status }}{% if item.status == 'OK' %}: {{ item.spread_pp }} điểm %, {{ item.shape }}, {{ item.movement }}, ngày {{ item.date }}, nguồn {{ item.source_id }}{% else %}: {{ item.reason }}{% endif %}</li>{% endfor %}</ul>
+    <p class="muted">Kết quả mô tả lợi suất, không phải lợi nhuận trái phiếu hay bằng chứng nhân quả. <a href="{% url 'yield-curve-api' %}">Xem dữ liệu và nguồn gốc dạng JSON</a>.</p>
+  </section>
+
+  <section class="panel" aria-labelledby="explorer-heading">
+    <h2 id="explorer-heading">Tương quan theo cặp</h2>
+    <p class="muted">Chọn hai chuỗi và ngày kết thúc tùy chọn. Phương pháp là Pearson giữa tỷ suất thay đổi giá và chênh lệch lợi suất tuyệt đối; kết quả chỉ có khi dữ liệu đáp ứng điều kiện phân tích.</p>
+    <form id="correlation-form" action="{% url 'intermarket-api' %}" method="get" class="grid">
+      <label>Giá futures
+        <select name="left" required><option value="">Chọn chuỗi giá</option>{% for series in snapshot.available_price_series %}<option value="{{ series }}">{{ series }}</option>{% endfor %}</select>
+      </label>
+      <label>Lợi suất
+        <select name="right" required><option value="">Chọn chuỗi lợi suất</option>{% for series in snapshot.available_yield_series %}<option value="{{ series }}">{{ series }}</option>{% endfor %}</select>
+      </label>
+      <label>Đến ngày <input type="date" name="as_of"></label>
+      <button type="submit">Phân tích</button>
+    </form>
+    <noscript><p>Kết quả sẽ mở dưới dạng JSON khi JavaScript tắt.</p></noscript>
+    {% if not snapshot.available_price_series or not snapshot.available_yield_series %}<p class="status">Chưa có đủ cả hai loại chuỗi đã xác minh. Cần nhập dữ liệu được cấp quyền và hoàn tất kiểm tra chất lượng trước khi phân tích.</p>{% endif %}
+    <div id="result" role="status" aria-live="polite">
+      <p id="status">{{ snapshot.correlation.status }}: {{ snapshot.correlation.reason }}</p>
+      <dl>
+        <dt>Hệ số</dt><dd id="value">{{ snapshot.correlation.value|default_if_none:"—" }}</dd>
+        <dt>Số mẫu / tối thiểu</dt><dd id="samples">{{ snapshot.correlation.samples }} / {{ snapshot.correlation.minimum_samples }}</dd>
+        <dt>Ngày kết thúc yêu cầu</dt><dd id="as-of">{{ snapshot.as_of|default_if_none:"Mới nhất" }}</dd>
+        <dt>Hợp đồng / nguồn lợi suất</dt><dd id="lineage">—</dd>
+      </dl>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="coverage-heading">
+    <h2 id="coverage-heading">Phạm vi dữ liệu đã xác minh</h2>
+    <div class="grid">
+      <div><h3>Chuỗi giá</h3><ul>{% for series in snapshot.available_price_series %}<li>{{ series }}</li>{% empty %}<li>Chưa có dữ liệu</li>{% endfor %}</ul></div>
+      <div><h3>Chuỗi lợi suất</h3><ul>{% for series in snapshot.available_yield_series %}<li>{{ series }}</li>{% empty %}<li>Chưa có dữ liệu</li>{% endfor %}</ul></div>
+    </div>
+    <p class="muted">Các chuỗi hiển thị không đồng nghĩa với việc có đủ quan sát trùng ngày để tính tương quan.</p>
+  </section>
+  <section class="panel">
+    <h2>Tương quan cuộn</h2>
+    <p>Tính Pearson hoặc Spearman trên lợi suất giá và thay đổi lợi suất trái phiếu. Kết quả JSON bao gồm cửa sổ, mẫu và khoảng thời gian dữ liệu; chưa có khoảng tin cậy hoặc kiểm định chuyển chế độ.</p>
+    <form action="{% url 'rolling-correlation-api' %}" method="get" class="grid">
+      <label>Giá futures<select name="left" required><option value="">Chọn chuỗi giá</option>{% for series in snapshot.available_price_series %}<option value="{{ series }}">{{ series }}</option>{% endfor %}</select></label>
+      <label>Lợi suất<select name="right" required><option value="">Chọn chuỗi lợi suất</option>{% for series in snapshot.available_yield_series %}<option value="{{ series }}">{{ series }}</option>{% endfor %}</select></label>
+      <label>Cửa sổ<select name="window"><option>21</option><option>63</option><option>126</option><option>252</option></select></label>
+      <label>Phương pháp<select name="method"><option value="pearson">Pearson</option><option value="spearman">Spearman</option></select></label>
+      <label>Đến ngày<input type="date" name="as_of"></label>
+      <button type="submit">Xem JSON</button>
+    </form>
+  </section>
+<script>
+  (function () {
+    const form = document.getElementById('correlation-form');
+    const status = document.getElementById('status');
+    const value = document.getElementById('value');
+    const samples = document.getElementById('samples');
+    const asOf = document.getElementById('as-of');
+    const lineage = document.getElementById('lineage');
+    form.addEventListener('submit', async function (event) {
+      event.preventDefault();
+      const button = form.querySelector('button');
+      button.disabled = true;
+      status.textContent = 'Đang phân tích…';
+      value.textContent = '—'; samples.textContent = '—'; asOf.textContent = '—'; lineage.textContent = '—';
+      try {
+        const response = await fetch(form.action + '?' + new URLSearchParams(new FormData(form)));
+        const data = await response.json();
+        if (!response.ok || !data.correlation) throw new Error(data.error || 'Không nhận được kết quả phân tích.');
+        const result = data.correlation;
+        status.textContent = result.status + (result.reason ? ': ' + result.reason : '');
+        value.textContent = result.value == null ? '—' : String(result.value);
+        samples.textContent = result.samples + ' / ' + result.minimum_samples;
+        asOf.textContent = data.as_of || 'Mới nhất';
+        lineage.textContent = result.contract_id == null || result.yield_source_id == null ? '—' : result.contract_id + ' / ' + result.yield_source_id;
+      } catch (error) {
+        status.textContent = 'Không thể tải kết quả: ' + error.message;
+      } finally {
+        button.disabled = false;
+      }
+    });
+  }());
+</script>
+{% endblock %}

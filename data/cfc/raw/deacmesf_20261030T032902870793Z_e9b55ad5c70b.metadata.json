@@ -1,0 +1,18 @@
+{
+  "endpoint": "https://www.cftc.gov/dea/futures/deacmesf.htm",
+  "source": "CFTC",
+  "report_type": "Legacy",
+  "scope": "Futures Only",
+  "license": "CFTC public data / U.S. Government work",
+  "raw_file": "deacmesf_20261030T032902870793Z_e9b55ad5c70b.htm",
+  "sha256": "e9b55ad5c70b3582dd0e43ec770359a5df48b587c6a23850b226ee34be802c4d",
+  "collected_at": "2026-10-30T03:29:02.870Z",
+  "observation_dates": [
+    "2026-10-20"
+  ],
+  "publication_date": null,
+  "source_timestamp": "Fri, 23 Oct 2026 19:27:36 GMT",
+  "sync_status": "NEW_SNAPSHOT",
+  "record_count": 57,
+  "database_imported": false
+}
